@@ -48,6 +48,102 @@ domain (regras de negócio puras)
 infrastructure (implementa portas do domínio)
 ```
 
+### Diagrama C4 — Nível de Componentes
+
+```mermaid
+flowchart TB
+    subgraph external["🌐 Externo"]
+        Client["Cliente HTTP<br/>(REST API Consumer)"]
+    end
+
+    subgraph spring["⚙️ Spring Boot Application — Order Checkout"]
+        subgraph ctrl["Camada Controller"]
+            PC["PedidoController<br/><i>controller/</i><br/>Converte HTTP ↔ DTOs uso"]
+        end
+
+        subgraph app["Camada Application (Use Cases)"]
+            CPU["CriarPedidoUseCase<br/><i>application/usecase/</i>"]
+            PPU["ProcessarPagamentoUseCase<br/><i>application/usecase/</i>"]
+        end
+
+        subgraph domain["Camada Domain — Regras de Negócio Puras"]
+            ODS["OrderDomainService<br/><i>domain/service/</i><br/>Orquestra pedido + pagamento"]
+            subgraph ports["Portas (Interfaces) ⬅ DIP"]
+                PR["<<interface>><br/>PedidoRepository<br/><i>domain/port/</i>"]
+                PG["<<interface>><br/>PagamentoGateway<br/><i>domain/port/</i>"]
+            end
+            subgraph entities["Entidades"]
+                O["Order"]
+                P["Payment"]
+                OI["OrderItem"]
+            end
+        end
+
+        subgraph infra["Camada Infrastructure"]
+            PRI["PedidoRepositoryImpl<br/><i>infra/repository/</i><br/>ConcurrentHashMap"]
+            subgraph gateways["Implementações — OCP + LSP + ISP"]
+                PgC["PagamentoCartaoGateway<br/><i>infra/gateway/</i>"]
+                PgPX["PagamentoPixGateway<br/><i>infra/gateway/</i>"]
+                PgBL["PagamentoBoletoGateway<br/><i>infra/gateway/</i>"]
+            end
+            BC["BeanConfig<br/><i>infra/config/</i><br/>Composition Root"]
+        end
+    end
+
+    Client -->|"POST /api/pedidos"| PC
+    Client -->|"POST /api/pedidos/pagamento"| PC
+
+    PC -->|"executar(input)"| CPU
+    PC -->|"executar(input)"| PPU
+
+    CPU -->|"criarPedido(itens)"| ODS
+    PPU -->|"processarPagamento(id, metodo)"| ODS
+
+    ODS -->|"salvar() / buscarPorId()"| PR
+    ODS -->|"processar() / metodoSuportado()"| PG
+    ODS --> O
+    ODS --> P
+    ODS --> OI
+
+    PRI -.->|"implementa"| PR
+    PgC -.->|"implementa"| PG
+    PgPX -.->|"implementa"| PG
+    PgBL -.->|"implementa"| PG
+
+    BC -.- PRI
+    BC -.- PgC
+    BC -.- PgPX
+    BC -.- PgBL
+
+    %% Estilos C4
+    style Client fill:#08427B,color:#fff,stroke:#052E56
+    style PC fill:#1168BD,color:#fff,stroke:#0D4F8C
+    style CPU fill:#1168BD,color:#fff,stroke:#0D4F8C
+    style PPU fill:#1168BD,color:#fff,stroke:#0D4F8C
+    style ODS fill:#F5A623,color:#fff,stroke:#D4891A
+    style PR fill:#F5A623,color:#fff,stroke:#D4891A,stroke-dasharray: 5 5
+    style PG fill:#F5A623,color:#fff,stroke:#D4891A,stroke-dasharray: 5 5
+    style O fill:#F5A623,color:#fff,stroke:#D4891A
+    style P fill:#F5A623,color:#fff,stroke:#D4891A
+    style OI fill:#F5A623,color:#fff,stroke:#D4891A
+    style PRI fill:#7B7B7B,color:#fff,stroke:#5A5A5A
+    style PgC fill:#7B7B7B,color:#fff,stroke:#5A5A5A
+    style PgPX fill:#7B7B7B,color:#fff,stroke:#5A5A5A
+    style PgBL fill:#7B7B7B,color:#fff,stroke:#5A5A5A
+    style BC fill:#7B7B7B,color:#fff,stroke:#5A5A5A
+    style ctrl fill:#E8F0FE,stroke:#1168BD,stroke-width:2px
+    style app fill:#E8F5E9,stroke:#2E7D32,stroke-width:2px
+    style domain fill:#FFF3E0,stroke:#F5A623,stroke-width:2px
+    style ports fill:#FFF8E1,stroke:#F5A623,stroke-width:1px,stroke-dasharray: 5 5
+    style entities fill:#FFF8E1,stroke:#F5A623,stroke-width:1px
+    style infra fill:#F5F5F5,stroke:#757575,stroke-width:2px
+    style gateways fill:#EEEEEE,stroke:#9E9E9E,stroke-width:1px,stroke-dasharray: 5 5
+    style external fill:#E3F2FD,stroke:#1565C0,stroke-width:2px,color:#0D47A1
+    style spring fill:#FAFAFA,stroke:#212121,stroke-width:2px
+```
+
+> **Legenda C4:** Azul = Entrypoint/Controller | Amarelo = Domínio (sem dependência de framework) | Cinza = Infraestrutura | Linha tracejada = implementação de interface (DIP) | Linha cheia = chamada direta
+
 ### Camadas
 
 | Camada | Pacote | Responsabilidade | Depende de Spring? |
